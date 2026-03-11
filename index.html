@@ -5,9 +5,10 @@ import { Search, MapPin, Copy, ExternalLink, Edit2, CheckCircle, Info, X, Naviga
 const SHEET_ID = "1-jtp7QP57ZJ-PMRGqmjPjkgi601SN-liKLRf83-4Tgg";
 const TAB_NAME_DATA = "data";
 const TAB_NAME_USERS = "users";
-const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwkkycqFvfW4gls6IaFOG09NCRquHoS4e_EkcLlITCVavG81ndcGu8CJcUH95Lc-dx-/exec";
+// อัปเดต APPS_SCRIPT_URL เป็นตัวล่าสุดที่ส่งมา
+const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwe7aVfY6NxjiuTM4N_eTamTjbzR9AuBG2uqeEZP7CZsLaHE0rUGcbG57wvq8cD6aSoPQ/exec";
 
-// Gemini API Key
+// Gemini API Key (ว่างไว้สำหรับการจัดการโดยระบบ)
 const apiKey = "";
 
 const STATUS_OPTIONS = [
@@ -99,8 +100,8 @@ const App = () => {
   const handleAiPlanRoute = async () => {
     if (filteredData.length === 0) return;
     const workData = filteredData.map(d => `ชื่อ: ${d.name}, พิกัด: ${d.local}, สถานะ: ${d.status}`).join('\n');
-    const prompt = `จากรายการงานต่อไปนี้ ช่วยวางแผนลำดับการไปทำงานที่เหมาะสมที่สุด โดยเรียงตามพิกัดที่ใกล้เคียงกัน:\n${workData}`;
-    const result = await callGemini(prompt, "คุณคือผู้เชี่ยวชาญด้านการวางแผนเส้นทาง");
+    const prompt = `จากรายการงานต่อไปนี้ ช่วยวางแผนลำดับการไปทำงานที่เหมาะสมที่สุด (Optimal Route) โดยเรียงตามพิกัดที่ใกล้เคียงกัน และให้เหตุผลสั้นๆ สำหรับแต่ละจุด:\n${workData}`;
+    const result = await callGemini(prompt, "คุณคือผู้เชี่ยวชาญด้านโลจิสติกส์และการวางแผนเส้นทาง");
     if (result) {
       setAiResult(result);
       setShowAiModal(true);
@@ -108,7 +109,7 @@ const App = () => {
   };
 
   const handleAiDraftMessage = async (item) => {
-    const prompt = `ช่วยร่างข้อความแจ้งลูกค้าชื่อ "${item.name}" เกี่ยวกับสถานะ "${item.status}" เลข CA: ${item.ca}`;
+    const prompt = `ช่วยร่างข้อความ SMS สั้นๆ และสุภาพ เพื่อแจ้งลูกค้าชื่อ "${item.name}" เกี่ยวกับสถานะการดำเนินงานปัจจุบัน "${item.status}" เลข CA: ${item.ca} โดยเน้นความเข้าใจและเป็นมืออาชีพ`;
     const result = await callGemini(prompt);
     if (result) {
       setAiResult(result);
@@ -192,7 +193,7 @@ const App = () => {
         showAlert({ title: 'ผิดพลาด', text: 'Username หรือ Password ไม่ถูกต้อง', icon: 'error' });
       }
     } catch (error) {
-      setErrorStatus("ไม่สามารถติดต่อฐานข้อมูลได้ ตรวจสอบการ Sharing ของ Google Sheets");
+      setErrorStatus("ไม่สามารถติดต่อฐานข้อมูลได้ ตรวจสอบการแชร์ชีต");
     } finally { setAuthLoading(false); }
   };
 
@@ -331,93 +332,8 @@ const App = () => {
           <div><h1 className="text-lg font-bold text-[#92C7CF]">Work Tracker</h1><span className="text-[10px] text-gray-400 font-bold">{currentUser?.name}</span></div>
         </div>
         <div className="flex items-center gap-2">
+          <button onClick={handleAiPlanRoute} className="bg-gradient-to-r from-purple-500 to-indigo-500 text-white p-2 rounded-xl shadow-lg active:scale-95 transition-all">
+            <Sparkles size={20} />
+          </button>
           <button onClick={() => setShowAddModal(true)} className="bg-[#92C7CF] text-white px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1"><Plus size={16} /> <span>เพิ่มงาน</span></button>
           <button onClick={() => { localStorage.removeItem('app_user'); setIsLoggedIn(false); }} className="p-2 text-red-300 hover:bg-red-50 rounded-lg"><LogOut size={18} /></button>
-        </div>
-      </header>
-
-      <main className="flex-1 max-w-6xl mx-auto w-full p-4 space-y-4">
-        <div className="grid grid-cols-1 md:grid-cols-10 gap-3">
-          <input type="text" placeholder="ค้นหา..." className="md:col-span-5 p-4 rounded-2xl bg-white border-none shadow-sm outline-none" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
-          <input type="date" className="md:col-span-3 p-4 rounded-2xl bg-white border-none shadow-sm outline-none" onChange={(e) => setFilterDate(e.target.value.replace(/-/g, '/'))} defaultValue={today.replace(/\//g, '-')} />
-          <select disabled={!isAdmin} className="md:col-span-2 p-4 rounded-2xl bg-white border-none shadow-sm outline-none" value={filterUser} onChange={(e) => setFilterUser(e.target.value)}>
-            <option value="all">ทุกคน</option>
-            {Array.from(new Set(data.map(i => i.user))).filter(u => u).map(u => <option key={u} value={u}>{u}</option>)}
-          </select>
-        </div>
-
-        <div className="bg-white rounded-[2rem] shadow-sm overflow-hidden border">
-          <div className="divide-y divide-gray-100">
-            {loading ? <div className="p-10 text-center"><Loader2 className="animate-spin mx-auto text-[#92C7CF]" /></div> :
-              filteredData.map((item, idx) => (
-                <div key={idx} className="p-4 flex items-center gap-3 hover:bg-[#FBF9F1]/50 cursor-pointer" onClick={() => { setSelectedItem(item); setEditStatus(item.status); }}>
-                  <div className="w-10 h-10 bg-[#92C7CF]/10 rounded-xl flex items-center justify-center text-[#92C7CF]"><MapPin size={20} /></div>
-                  <div className="flex-1 min-w-0">
-                    <span className={`px-2 py-0.5 rounded-lg text-[8px] font-black ${getStatusColor(item.status)}`}>{item.status}</span>
-                    <h4 className="text-sm font-bold text-gray-700 truncate">{item.name}</h4>
-                    <p className="text-[10px] text-gray-400">CA: {item.ca} | PEA: {item.pea}</p>
-                  </div>
-                  <ChevronUp className="text-gray-200 rotate-90" size={16} />
-                </div>
-              ))}
-          </div>
-        </div>
-      </main>
-
-      {/* Floating Map View */}
-      <div className={`fixed transition-all shadow-2xl border-4 border-white overflow-hidden z-[45] ${mainMapExpanded ? 'inset-4 rounded-[2rem]' : 'bottom-6 right-6 w-40 h-40 rounded-[2rem]'}`}>
-          <div id="main-view-map" className="w-full h-full" />
-          <button onClick={() => { setMainMapExpanded(!mainMapExpanded); setTimeout(() => mainMapRef.current?.invalidateSize(), 500); }} className="absolute top-2 right-2 z-[400] bg-white p-1 rounded-lg shadow-md text-[#92C7CF]">
-            {mainMapExpanded ? <Minimize2 size={16}/> : <Maximize2 size={16}/>}
-          </button>
-      </div>
-
-      {/* Details Modal */}
-      {selectedItem && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm">
-          <div className="bg-white w-full max-w-lg rounded-[2.5rem] overflow-hidden shadow-2xl">
-            <div className={`p-6 text-white ${getStatusColor(selectedItem.status)} flex justify-between`}>
-              <h3 className="text-xl font-bold">รายละเอียดงาน</h3>
-              <button onClick={() => setSelectedItem(null)}><X size={20} /></button>
-            </div>
-            <div className="p-6 space-y-4">
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="bg-[#FBF9F1] p-4 rounded-2xl"><p className="text-[10px] text-gray-400">PEA</p><p className="font-bold">{selectedItem.pea}</p></div>
-                  <div className="bg-[#FBF9F1] p-4 rounded-2xl"><p className="text-[10px] text-gray-400">CA</p><p className="font-bold">{selectedItem.ca}</p></div>
-                </div>
-                <p className="text-center text-xl font-bold">{selectedItem.name}</p>
-                <div className="flex gap-2">
-                  <select className="flex-1 p-3 rounded-xl bg-gray-50 outline-none" value={editStatus} onChange={(e) => setEditStatus(e.target.value)}>
-                    {STATUS_OPTIONS.map(opt => <option key={opt} value={opt}>{opt}</option>)}
-                  </select>
-                  <button onClick={handleUpdateStatus} className="bg-[#92C7CF] text-white px-6 rounded-xl font-bold">อัปเดต</button>
-                </div>
-                <a href={`https://www.google.com/maps/search/?api=1&query=${selectedItem.local}`} target="_blank" className="block w-full bg-[#4285F4] text-white p-4 rounded-2xl font-bold text-center">นำทาง (Google Maps)</a>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Add Modal */}
-      {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-md">
-            <div className="bg-white w-full max-w-md rounded-[2.5rem] p-8 space-y-4 shadow-2xl">
-                <h3 className="text-xl font-bold text-gray-800">บันทึกงานใหม่</h3>
-                <input type="text" placeholder="เลข CA" className="w-full p-4 rounded-xl bg-[#FBF9F1] outline-none" value={formData.ca} onChange={(e) => setFormData({...formData, ca: e.target.value})} />
-                <input type="text" placeholder="เลข PEA" className="w-full p-4 rounded-xl bg-[#FBF9F1] outline-none" value={formData.pea} onChange={(e) => setFormData({...formData, pea: e.target.value})} />
-                <input type="text" placeholder="ชื่อลูกค้า" className="w-full p-4 rounded-xl bg-[#FBF9F1] outline-none" value={formData.name} onChange={(e) => setFormData({...formData, name: e.target.value})} />
-                <input type="text" placeholder="พิกัด (Lat, Lng)" className="w-full p-4 rounded-xl bg-[#FBF9F1] outline-none" value={formData.local} onChange={(e) => setFormData({...formData, local: e.target.value})} />
-                <div className="flex gap-2">
-                    <button onClick={() => setShowAddModal(false)} className="flex-1 p-4 rounded-xl bg-gray-100 font-bold">ยกเลิก</button>
-                    <button onClick={handleSubmitWork} className="flex-1 bg-[#92C7CF] text-white p-4 rounded-xl font-bold">บันทึก</button>
-                </div>
-            </div>
-        </div>
-      )}
-
-      <link href="https://fonts.googleapis.com/css2?family=Mitr:wght@300;400;600&display=swap" rel="stylesheet" />
-    </div>
-  );
-};
-
-export default App;
